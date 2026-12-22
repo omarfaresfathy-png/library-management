@@ -1,20 +1,21 @@
+[library-management-README.md](https://github.com/user-attachments/files/36714451/library-management-README.md)
 # Library Management API
 
-REST API لنظام إدارة مكتبة: كتب، استعارة، إرجاع، وصلاحيات.
-مبني بـ **Node.js + Express**، مع مصادقة **JWT** وتخزين على ملف JSON.
+A REST API for a library system: books, borrowing, returns, and permissions.
+Built with **Node.js + Express**, with **JWT** authentication and storage in a JSON file.
 
-## المميزات
+## Features
 
-- **مصادقة JWT** مع تشفير كلمات السر بـ `bcrypt`.
-- **صلاحيات**: المستخدم العادي يستعير ويرجّع، والـ admin بس هو اللي يضيف ويعدّل ويمسح الكتب.
-- **كتابة آمنة**: بيتم الكتابة في ملف مؤقت وبعدين `rename`، فمفيش ملف بيتبوّظ في النص.
-- **queue للعمليات**: كل read-modify-write بيمر في طابور، فطلبين في نفس اللحظة مش بيضيّعوا تغييرات بعض.
-- **rate limiting** على تسجيل الدخول (10 محاولات كل 15 دقيقة لكل IP).
-- **التحقق من المستخدم في كل طلب** من قاعدة البيانات، فلو اتشال أو اتغيّرت صلاحيته بيأثر فورًا مش بعد ما التوكن يخلص.
-- **pagination** وفلترة وبحث على الكتب.
-- منع حذف كتاب عليه استعارة شغالة، ومنع تقليل عدد النسخ تحت عدد المستعار.
+- **JWT authentication** with passwords hashed using `bcrypt`.
+- **Roles**: regular users can borrow and return; only the admin can add, edit and delete books.
+- **Safe writes**: data is written to a temp file and then `rename`d into place, so a file can't be corrupted halfway through.
+- **Operation queue**: every read-modify-write goes through a queue, so two requests at the same moment don't lose each other's changes.
+- **Rate limiting** on login (10 attempts per 15 minutes per IP).
+- **The user is re-checked on every request** from the database, so a deleted account or a changed role takes effect immediately rather than when the token expires.
+- **Pagination**, filtering and search on books.
+- A book with an active loan can't be deleted, and the copy count can't be reduced below the number currently on loan.
 
-## التشغيل
+## Running
 
 ```bash
 npm install
@@ -22,68 +23,68 @@ export JWT_SECRET="put-a-long-random-string-here-at-least-16-chars"
 npm start
 ```
 
-على Windows (PowerShell):
+On Windows (PowerShell):
 
 ```powershell
 $env:JWT_SECRET="put-a-long-random-string-here-at-least-16-chars"
 npm start
 ```
 
-السيرفر بيشتغل على <http://localhost:4000>
+The server runs on <http://localhost:4000>
 
-أول مرة بيشتغل، بيعمل admin تلقائيًا ويطبع الباسورد في الـ console مرة واحدة. احفظه.
+On first run it creates an admin automatically and prints the password to the console once. Keep it.
 
-## متغيرات البيئة
+## Environment variables
 
-| المتغير | مطلوب | الوظيفة |
+| Variable | Required | Purpose |
 |---|---|---|
-| `JWT_SECRET` | أيوه (16 حرف على الأقل) | مفتاح توقيع التوكنات |
-| `ADMIN_EMAIL` | لا | إيميل الأدمن، الافتراضي `admin@example.com` |
-| `ADMIN_PASSWORD` | لا | باسورد الأدمن، لو مش موجود بيتولّد ويتطبع مرة واحدة |
-| `PORT` | لا | الافتراضي `4000` |
+| `JWT_SECRET` | Yes (at least 16 characters) | Signing key for the tokens |
+| `ADMIN_EMAIL` | No | Admin email, defaults to `admin@example.com` |
+| `ADMIN_PASSWORD` | No | Admin password; if it isn't set, one is generated and printed once |
+| `PORT` | No | Defaults to `4000` |
 
-## الـ API
+## API
 
-| الطريقة | المسار | الصلاحية | الوظيفة |
+| Method | Path | Access | Purpose |
 |---|---|---|---|
-| `POST` | `/auth/register` | عام | تسجيل مستخدم |
-| `POST` | `/auth/login` | عام | تسجيل دخول |
-| `GET` | `/books` | عام | قائمة الكتب (بحث وفلترة وصفحات) |
-| `GET` | `/books/:id` | عام | كتاب واحد |
-| `POST` | `/books` | admin | إضافة كتاب |
-| `PUT` | `/books/:id` | admin | تعديل كتاب |
-| `DELETE` | `/books/:id` | admin | حذف كتاب |
-| `POST` | `/borrow` | مستخدم | استعارة كتاب |
-| `POST` | `/return` | مستخدم | إرجاع كتاب |
-| `GET` | `/borrows` | مستخدم | استعاراتي (الأدمن يشوف الكل) |
-| `GET` | `/health` | عام | حالة السيرفر |
+| `POST` | `/auth/register` | public | Register a user |
+| `POST` | `/auth/login` | public | Log in |
+| `GET` | `/books` | public | List books (search, filtering, pagination) |
+| `GET` | `/books/:id` | public | Single book |
+| `POST` | `/books` | admin | Add a book |
+| `PUT` | `/books/:id` | admin | Edit a book |
+| `DELETE` | `/books/:id` | admin | Delete a book |
+| `POST` | `/borrow` | user | Borrow a book |
+| `POST` | `/return` | user | Return a book |
+| `GET` | `/borrows` | user | My loans (the admin sees all of them) |
+| `GET` | `/health` | public | Server status |
 
-### مثال
+### Example
 
 ```bash
-# تسجيل
+# register
 curl -X POST http://localhost:4000/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"name":"Omar","email":"omar@example.com","password":"password123"}'
 
-# إضافة كتاب (بعد الدخول كأدمن)
+# add a book (after logging in as admin)
 curl -X POST http://localhost:4000/books \
   -H "Authorization: Bearer <TOKEN>" \
   -H 'Content-Type: application/json' \
   -d '{"title":"Clean Code","author":"Robert Martin","copiesTotal":3}'
 
-# استعارة
+# borrow
 curl -X POST http://localhost:4000/borrow \
   -H "Authorization: Bearer <TOKEN>" \
   -H 'Content-Type: application/json' \
   -d '{"bookId":"<BOOK_ID>","days":14}'
 ```
 
-## البنية
+## Structure
 
 ```
 library-management/
-├── server.js       # كل الـ API
+├── server.js       # the whole API
 ├── package.json
-└── data.json       # بيتعمل تلقائيًا أول تشغيل
+└── data.json       # created automatically on first run
 ```
